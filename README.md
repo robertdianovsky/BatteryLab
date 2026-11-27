@@ -32,7 +32,7 @@ Builds are also made on every push to `main`, under **Actions** â†’ latest run â
 
 ### Building new versions
 `.github/workflows/build.yml` builds the Windows .exe and both Mac apps on GitHub's machines whenever
-the app code on `main` changes. Pushing a tag such as `v1.1` also publishes a Release.
+the app code on `main` changes. Publishing a new Release on GitHub (e.g. `v1.1`) builds the files and attaches them to it.
 
 ### Try it without hardware
 Pick `SIMULATOR: battery` / `SIMULATOR: heater` as the ports. The simulator models the cell, box and

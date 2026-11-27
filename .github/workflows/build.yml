@@ -1,10 +1,12 @@
 # Builds the Windows .exe and the macOS apps on GitHub's machines.
 #  * every push to main      -> downloadable "Artifacts" on the workflow run (login needed, kept 90 days)
-#  * pushing a tag like v1.0 -> also a public GitHub Release with the files attached
+#  * publishing a GitHub Release (or pushing a tag like v1.0) -> files attached to that Release
 #  * manual: Actions -> "Build apps" -> Run workflow
 name: Build apps
 on:
   workflow_dispatch:
+  release:
+    types: [published]
   push:
     branches: [main]
     tags: ["v*"]
@@ -49,7 +51,7 @@ jobs:
             dist/*.exe
             dist/*.zip
   release:
-    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') }}
+    if: ${{ !cancelled() && (github.event_name == 'release' || startsWith(github.ref, 'refs/tags/v')) }}
     needs: build
     runs-on: ubuntu-latest
     steps:
@@ -59,4 +61,5 @@ jobs:
           merge-multiple: true
       - uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ github.event.release.tag_name || github.ref_name }}
           files: out/*
