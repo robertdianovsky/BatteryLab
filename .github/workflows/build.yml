@@ -1,0 +1,62 @@
+# Builds the Windows .exe and the macOS apps on GitHub's machines.
+#  * every push to main      -> downloadable "Artifacts" on the workflow run (login needed, kept 90 days)
+#  * pushing a tag like v1.0 -> also a public GitHub Release with the files attached
+#  * manual: Actions -> "Build apps" -> Run workflow
+name: Build apps
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths-ignore: ["firmware/**", "**.md"]
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            artifact: BatteryLab-windows
+          - os: macos-latest        # Apple Silicon
+            artifact: BatteryLab-mac-apple-silicon
+          - os: macos-15-intel      # Intel Mac (GitHub supports Intel macOS runners until ~Aug 2027)
+            artifact: BatteryLab-mac-intel
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt pyinstaller
+      - name: Self-test from source
+        run: python run_batlab.py --selftest selftest_out
+        env:
+          QT_QPA_PLATFORM: offscreen
+      - run: pyinstaller --noconfirm --clean --distpath dist --workpath build packaging/HAPSBatteryLab.spec
+      - name: Rename Windows exe
+        if: runner.os == 'Windows'
+        shell: bash
+        run: mv dist/HAPSBatteryLab.exe "dist/${{ matrix.artifact }}.exe"
+      - name: Zip mac app (keeps the bundle intact)
+        if: runner.os == 'macOS'
+        run: cd dist && ditto -c -k --keepParent "HAPS Battery Lab.app" "${{ matrix.artifact }}.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            dist/*.exe
+            dist/*.zip
+  release:
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') }}
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: out/*
